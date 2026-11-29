@@ -586,7 +586,7 @@ function goToPage(number) {
 }
 function updateQuizButton() {
   document.getElementById('extraReading').hidden = !(view === 'slide' && lessons[currentSlide].number === 48);
-  document.getElementById('closeLoopReading').hidden = !(view === 'slide' && lessons[currentSlide].number === 57);
+  document.getElementById('closeLoopReading').hidden = !(view === 'slide' && lessons[currentSlide].number === 68);
   pageSelect.value = String(currentSlide + 1);
   prev.disabled = view !== 'survey' && currentSlide === 0;
   next.disabled = view === 'survey' || (view === 'quiz' && !quizDone.has(currentSlide + 1));
