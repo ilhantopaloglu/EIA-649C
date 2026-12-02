@@ -57,7 +57,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     <div id="videoMissing" class="missing"></div>
   </div>
   <section id="quizPanel" style="display:none;background:#fff;padding:20px;border-radius:8px;min-height:420px;box-shadow:0 3px 14px #0002">
-    <iframe id="quizFrame" title="Bilgi değerlendirme testi" style="width:100%;min-height:650px;border:0" scrolling="auto"></iframe>
+    <iframe id="quizFrame" title="Bilgi değerlendirme testi" style="width:100%;min-height:0;border:0" scrolling="auto"></iframe>
     <div id="quizError" style="display:none;padding:16px;color:#a22"></div>
   </section>
   <div id="extraReading" hidden style="text-align:center;padding:10px 5px 0;font-size:14px">
@@ -346,8 +346,9 @@ function showQuiz() {
   quizPanel.style.display = 'block';
   quizError.style.display = 'none';
   quizLoadedUrl = new URL(quizUrl(number), location.href).href;
-  quizFrame.src = quizLoadedUrl;
-  counter.textContent = 'Sayfa ' + number + ' — Test';
+quizFrame.style.height = '150px';
+quizFrame.src = quizLoadedUrl;
+   counter.textContent = 'Sayfa ' + number + ' — Test';
   prev.disabled = false;
   next.disabled = !quizDone.has(number);
   next.textContent = 'Sonraki Sayfa ▶';
@@ -371,9 +372,16 @@ window.addEventListener('message', function(event) {
     quizDone.delete(number); saveProgress(); updateProgress();
     next.disabled = true;
   }
-  if (event.data.type === 'quiz-height' && Number.isFinite(event.data.height)) {
-    quizFrame.style.height = Math.max(450, Math.min(5000,event.data.height+20)) + 'px';
-  }
+
+if (event.data.type === 'quiz-height' && Number.isFinite(event.data.height)) {
+    const doc = quizFrame.contentDocument;
+    const main = doc.querySelector('main');
+    if (main) {
+        quizFrame.style.height =
+            Math.ceil(main.getBoundingClientRect().bottom + 16) + 'px';
+    }
+}
+ 
 });
 function showSlide() {
   view = 'slide';
