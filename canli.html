@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EIA-649C Canlı Eğitim</title></head><body style="font-family:Arial;background:#e8edf3;color:#163653"><p id="status">Canlı eğitim hazırlanıyor…</p><script>
 (async()=>{
 try {
-const response=await fetch('index.html',{cache:'no-cache'}); if(!response.ok)throw Error('index.html okunamadı');
+const response=await fetch('index.html',{cache:'no-store'}); if(!response.ok)throw Error('index.html okunamadı');
 let html=await response.text();
 function replace(a,b){if(!html.includes(a))throw Error('index.html yapısı değişmiş: '+a.slice(0,80));html=html.replace(a,b);}
 html=html.replace(/<iframe id="videoFrame"[^>]*><\/iframe>/,'<video id="videoFrame" class="video-frame" autoplay muted playsinline aria-label="Canlı kamera"></video>');
@@ -11,7 +11,6 @@ replace("const mp4Id = driveId(lesson.mp4);",'');
 html=html.replace(/  videoFrame\.src = 'about:blank';\s*videoMissing\.style\.display = 'none';\s*if \(!mp4Id\) \{[\s\S]*?videoFrame\.src = previewUrl\(mp4Id\);\s*\}/,'  updateCamera();');
 html=html.replace(/videoFrame\.src\s*=\s*'about:blank';/g,'');
 replace("const STORAGE_KEY = 'EIA649C_Training_Progress_v1';","const STORAGE_KEY = 'EIA649C_Live_Progress_v1';");
-html=html.replace(/next\.disabled = !quizDone\.has\([^;]+;/g,'next.disabled = false;').replace("next.disabled = view === 'survey' || (view === 'quiz' && !quizDone.has(currentSlide + 1));","next.disabled = view === 'survey';").replace("if (direction > 0 && view === 'quiz' && !quizDone.has(currentSlide + 1)) return;",'').replace('next.disabled = true;\n  }\n\nif (event.data.type', 'next.disabled = false;\n  }\n\nif (event.data.type');
 replace('function pauseTraining(){saveProgress();','function pauseTraining(){stopCamera();saveProgress();');
 replace("function showEvaluation() {","function showEvaluation() {\n  stopCamera();");
 const cameraCode=`
@@ -41,6 +40,34 @@ async function toggleCamera(){
 window.addEventListener('pagehide',stopCamera);
 `;
 replace('initializeTraining();\nupdateQuizButton();',cameraCode+'\ninitializeTraining();\nupdateQuizButton();\nupdateCamera();');
+// Explicitly enforce the original quiz gate in the live version.
+const quizGateCode = `
+const liveShowQuiz = showQuiz;
+showQuiz = function(){
+  quizDone.delete(lessons[currentSlide].number);
+  liveShowQuiz();
+  next.disabled = true;
+};
+const liveUpdateQuizButton = updateQuizButton;
+updateQuizButton = function(){
+  liveUpdateQuizButton();
+  if(view === 'quiz') next.disabled = !quizDone.has(lessons[currentSlide].number);
+};
+const liveChangeSlide = changeSlide;
+changeSlide = function(direction){
+  if(direction > 0 && view === 'quiz' && !quizDone.has(lessons[currentSlide].number)) return;
+  liveChangeSlide(direction);
+};
+window.addEventListener('message', function(event){
+  if(view !== 'quiz' || event.source !== quizFrame.contentWindow || event.origin !== location.origin) return;
+  const data = event.data;
+  const number = lessons[currentSlide].number;
+  if(!data || data.page !== number) return;
+  if(data.type === 'quiz-completed') {quizDone.add(number); next.disabled = false;}
+  if(data.type === 'quiz-changed') {quizDone.delete(number); next.disabled = true;}
+});
+`;
+replace('initializeTraining();\nupdateQuizButton();\nupdateCamera();',quizGateCode+'\ninitializeTraining();\nupdateQuizButton();\nupdateCamera();');
 // Render the adapted original in this document; relative paths remain unchanged.
 document.open();document.write(html);document.close();
 }catch(e){document.getElementById('status').textContent='Canlı eğitim başlatılamadı: '+e.message;}
